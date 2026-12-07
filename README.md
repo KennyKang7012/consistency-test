@@ -131,7 +131,7 @@ pwsh -File docs\tests\run-consistency-gate-tests.ps1
 bash docs/tests/run-consistency-gate-tests.sh
 ```
 
-預期：PowerShell 版 `9 通過、0 失敗`；bash 版 `10 通過、0 失敗`。案例包含：沒有標記、標記相符、標記過期、`commit -am`、非 commit 指令、非 git repo、空 stdin、JSON 解析失敗、`-LiteralPath` 誤擋回歸（bash 版多一個 Windows 路徑 cwd）。
+預期：PowerShell 版 `9 通過、0 失敗`；bash 版 `10 通過、0 失敗`。案例包含：沒有標記、標記相符、標記過期、`commit -am`、非 commit 指令、非 git repo、空 stdin、JSON 解析失敗、`-LiteralPath` 誤擋回歸，以及 cwd 解析（Git Bash 用 Windows 路徑、macOS 用 POSIX 路徑）。
 
 ## 已知限制
 

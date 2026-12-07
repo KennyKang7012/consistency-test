@@ -175,7 +175,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/consistency-ga
 - 檔案：`.claude/hooks/consistency-gate.sh`。
 - 依賴：bash 3.2+、git、perl + JSON::PP（macOS 內建 Perl 有）；不依賴 jq／python3。
 - 行為與 PowerShell 版一致：同樣的 commit 偵測、只檢查 commit 段、marker 比對、fail-open。
-- 測試：`bash docs/tests/run-consistency-gate-tests.sh` → **10/10**（Git Bash 5.2.37；比 PowerShell 多一個 Windows 路徑 cwd 案例）。
+- 測試：`bash docs/tests/run-consistency-gate-tests.sh` → **10/10**（Git Bash 5.2.37；多一個 cwd 解析案例：Git Bash 測 Windows 路徑，macOS 測 POSIX 路徑）。
 - **macOS 尚未實跑**；macOS 的 Claude Code 整合也還沒驗證。
 - 設定：`command` 用 `bash .claude/hooks/consistency-gate.sh`（正斜線）。
 

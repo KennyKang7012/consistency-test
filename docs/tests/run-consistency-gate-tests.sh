@@ -88,12 +88,17 @@ run_payload 'T1 沒有標記' 2 '還沒跑一致性檢查' "$(payload 'git commi
 run_payload 'T2 標記與 staged 相符' 0 '' "$(payload 'git commit -m test' "$sandbox")"
 run_payload 'T9 後段 -LiteralPath 不誤擋' 0 '' "$(payload 'git commit -F msg.txt; Remove-Item -LiteralPath x' "$sandbox")"
 
-# T10：Git Bash 的 payload cwd 是 Windows 路徑（C:\...），hook 要能轉成正斜線後 cd
+# T10：cwd 解析。Git Bash 的 payload cwd 是 Windows 路徑（C:\...），
+#      macOS／Linux 用 POSIX 路徑；確保 hook 都能 cd 到正確位置。
 if command -v cygpath >/dev/null 2>&1; then
-    win_cwd=$(cygpath -w "$sandbox" 2>/dev/null)
-    win_cwd_json=${win_cwd//\\/\\\\}
-    run_payload 'T10 Windows 路徑 cwd（Git Bash）' 0 '' "$(payload 'git commit -m test' "$win_cwd_json")"
+    t10_cwd=$(cygpath -w "$sandbox" 2>/dev/null)
+    t10_cwd_json=${t10_cwd//\\/\\\\}
+    t10_label='T10 cwd 解析（Windows 路徑）'
+else
+    t10_cwd_json=$sandbox
+    t10_label='T10 cwd 解析（POSIX 路徑）'
 fi
+run_payload "$t10_label" 0 '' "$(payload 'git commit -m test' "$t10_cwd_json")"
 
 (
     cd "$sandbox" || exit 1
