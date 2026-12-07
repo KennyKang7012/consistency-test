@@ -1,0 +1,5 @@
+# 只在這台電腦生效的本機設定（hook 設定、不進 repo）
+.claude/settings.local.json
+
+# macOS Finder 產物
+.DS_Store
