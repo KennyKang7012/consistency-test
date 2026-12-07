@@ -3,7 +3,7 @@
 - 日期：2026-12-07
 - 測試對象：`.claude/skills/consistency-check/`（SKILL.md、README.md）、`.claude/hooks/consistency-gate.ps1`
 - 執行環境：Windows 11 Pro 10.0.26300；父程序 PowerShell 7.7.0；hook 以 Windows PowerShell 5.1（`C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe`）執行；git 2.47.1.windows.1
-- 狀態：**hook 邏輯 8/8 通過；Claude Code PreToolUse 整合未載入，待重開 session 重測**
+- 狀態：**hook 邏輯 8/8 通過（PowerShell 5.1，中文訊息無亂碼）；hook 指令在 PowerShell／cmd 可呼叫、Git Bash 需正斜線；Claude Code PreToolUse 整合未載入，待重開 session 重測**
 
 ## 結論（先看這段）
 
@@ -72,6 +72,25 @@ consistency-gate：檢查標記和目前 staged 的內容對不上（標記 e8f4
 
 consistency-gate：不要用 git commit -a／-am／--all。請先 git add 要提交的檔案，跑 /consistency-check、寫標記後，再用一般的 git commit。
 ```
+
+### 4.1 Hook 指令可呼叫性（shell 實測，2026-12-07 追加）
+
+用與 `.claude/settings.local.json` 完全相同的命令字串，從不同 shell 餵入相同 payload（`git commit -am test`，強制走擋下分支；cwd = 本 repo）。結果：
+
+| 執行方式 | 命令形式 | 結果 |
+|---|---|---|
+| PowerShell 直接 | `powershell ... -File .claude\hooks\consistency-gate.ps1` | exit 2、約 1.5 秒、中文訊息正常 |
+| `cmd /c` | 同上（反斜線） | exit 2、約 1.6 秒、中文訊息正常 |
+| Git Bash | 同上（反斜線） | **exit 127**：`-File` 收到 `.claudehooksconsistency-gate.ps1`（反斜線被吃掉） |
+| Git Bash | `-File .claude/hooks/consistency-gate.ps1`（正斜線） | exit 2、約 4.5 秒、中文訊息正常 |
+| Git Bash | 絕對路徑＋正斜線 | exit 2、約 3.3 秒、中文訊息正常 |
+| WSL bash | `powershell ...` | exit 127：`powershell: command not found`（WSL PATH 無 Windows 程式，不代表 Claude Code 行為） |
+
+判斷：
+
+- **腳本本身可被呼叫**：PowerShell／cmd／Git Bash（正斜線）都能正確回傳 exit 2 與中文訊息；settings 的 timeout 10 秒足夠。
+- **現行設定有 shell 相容性風險**：`command` 用反斜線相對路徑。若 Claude Code 以 POSIX shell 執行 hook，路徑會被吃掉；若用 PowerShell 或 `cmd`，則正常。Claude Code 在 Windows 實際用哪種 shell 尚未確認。
+- **待重開 session 驗證的是執行器，不是腳本**：live hook 沒載入時，上述路徑問題不會出現，所以重開後若測試第 1 步仍沒被擋，先改成正斜線或絕對路徑。
 
 ### 與 README「測試」章節對照
 
@@ -142,6 +161,7 @@ README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。�
 |---|---|
 | live hook 沒擋（本次症狀） | 1) 重開 Claude Code session；2) 再跑一次空 index 的 `git commit`；3) 確認 `.claude/settings.local.json` 在專案根目錄且 JSON 可解析；4) 確認 `.claude\hooks\consistency-gate.ps1` 存在；5) 仍無效就把 `command` 改成絕對路徑 |
 | 被擋時中文亂碼 | `.ps1` 是否為 UTF-8 含 BOM（VS Code 右下角應顯示 UTF-8 with BOM） |
+| 錯誤訊息是 PowerShell「`-File` 參數不存在」 | hook 命令的反斜線被 shell 吃掉；改正斜線或絕對路徑（見 §4.1） |
 | 測試腳本找不到 hook | 腳本必須放在 `docs/tests/`（以 `$PSScriptRoot\..\..` 推算 repo 根目錄） |
 | 測試腳本無法啟動 | `powershell.exe` 不在 PATH、或 `%TEMP%` 不可寫 |
 | 明明跑過檢查仍被擋 | 檢查後又改了或多 stage 了檔案；重跑 `/consistency-check` 並重寫標記 |
@@ -153,6 +173,7 @@ README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。�
 - **減速帶，不是保險箱**：Claude 可以不檢查就寫標記；最後一道關卡仍是人看 diff。
 - **fail-open**：腳本出錯、非 git 指令、非 git repo 一律放行；錯誤只留 stderr。
 - **`cd 子資料夾 && git commit`**：hook 以 Claude 原本的 cwd 判斷，可能檢查錯 repo。
+- **shell 相容性**：settings 目前用反斜線相對路徑；PowerShell／cmd 可呼叫，Git Bash 會把反斜線吃掉（實測見 §4.1）。若 Claude Code 用 POSIX shell 執行 hook，需改正斜線或絕對路徑。
 - **標記不進版控**：`.git/consistency-check.sha` 是本機狀態，clone 後不存在。
 - **測試腳本僅 Windows**：依賴 `powershell.exe` 與 `%TEMP%`，不能在 macOS 直接跑。
 

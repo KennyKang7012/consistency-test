@@ -58,7 +58,8 @@
 - **只管 Claude Code**：Codex 不受這個 hook 影響（Codex 有自己的 hooks 機制，要另外設計）。你自己在終端機手動 commit 也不受影響。
 - **`.ps1` 必須是「UTF-8 含 BOM」**：Windows PowerShell 5.1 讀沒有 BOM 的檔會用 950 字碼頁，中文亂碼甚至解析失敗。本包的 `.ps1` 已存成含 BOM；複製、編輯時不要讓編輯器拿掉 BOM（VS Code 右下角應顯示「UTF-8 with BOM」）。被擋時中文訊息若是亂碼，先查這點。
 - **只在 Windows 生效**：放在 `settings.local.json`，Mac 上沒有這個 hook；Mac 版之後另寫。
-- **Windows 上 hook 的直接執行已於 2026-12-07 實測**（PowerShell 5.1，8 個案例全過，見 `docs/tests/run-consistency-gate-tests.ps1` 與 `docs/2026-12-07-consistency-check-test-report.md`）。**透過 Claude Code PreToolUse 的整合仍未實測**：在建立 `settings.local.json` 後未重開 session 的情況下，live hook 沒有被載入（`git commit` 直接落到 git 本身）。重開 session 後若測試第 1 步仍沒被擋，先查 settings 合併與路徑。
+- **Windows 上 hook 的直接執行已於 2026-12-07 實測**（PowerShell 5.1，8 個案例全過、中文訊息無亂碼，見 `docs/tests/run-consistency-gate-tests.ps1` 與 `docs/2026-12-07-consistency-check-test-report.md`）。**透過 Claude Code PreToolUse 的整合仍未實測**：在建立 `settings.local.json` 後未重開 session 的情況下，live hook 沒有被載入（`git commit` 直接落到 git 本身）。重開 session 後若測試第 1 步仍沒被擋，先查 settings 合併與路徑。
+- **hook 指令的 shell 相容性（2026-12-07 實測）**：`powershell ... -File .claude\hooks\consistency-gate.ps1` 在 PowerShell 與 `cmd /c` 下正常（exit 2、約 1.5 秒）；經 Git Bash 執行時反斜線會被吃掉（變成 `.claudehooks...`），必須改成正斜線 `.claude/hooks/...` 或絕對路徑。Claude Code 實際用哪種 shell 尚未確認，重開後若測試第 1 步沒被擋，先改正斜線／絕對路徑。
 - commit 訊息裡如果剛好有單獨的 ` -a ` 這類字樣，可能被誤擋；遇到就改寫訊息。
 - 巢狀倉庫（`week1-lab`）有自己的 `.git`，標記要寫在那個倉庫裡；hook 會依 Claude 當下的工作目錄判斷。
 
