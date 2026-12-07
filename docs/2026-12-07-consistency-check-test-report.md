@@ -23,7 +23,7 @@
 
 ## 2. 檔案
 
-| 檔案 | Bytes | 進 commit | 說明 |
+| 檔案 | Bytes（commit 947c8ee 時） | 進 commit | 說明 |
 |---|---:|---|---|
 | `.claude/skills/consistency-check/SKILL.md` | 5,226 | 是 | commit 前一致性檢查步驟 |
 | `.claude/skills/consistency-check/README.md` | 6,642 | 是 | 套用說明、限制、測試步驟 |
