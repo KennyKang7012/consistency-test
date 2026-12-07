@@ -3,7 +3,7 @@
 - 日期：2026-12-07
 - 測試對象：`.claude/skills/consistency-check/`（SKILL.md、README.md）、`.claude/hooks/consistency-gate.ps1`
 - 執行環境：Windows 11 Pro 10.0.26300；父程序 PowerShell 7.7.0；hook 以 Windows PowerShell 5.1（`C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe`）執行；git 2.47.1.windows.1
-- 狀態：**hook 邏輯 9/9 通過（PowerShell 5.1，中文訊息無亂碼）；bash 版 10/10（Git Bash，macOS 尚未實跑）；Claude Code PreToolUse 整合已於修正反斜線問題後實測通過（live 案例 1、3、4）**
+- 狀態：**hook 邏輯 9/9 通過（PowerShell 5.1，中文訊息無亂碼）；bash 版 10/10（Git Bash，macOS 尚未實跑；2026-12-08 補註：macOS 直接測試 10/10，見 §12）；Claude Code PreToolUse 整合已於修正反斜線問題後實測通過（live 案例 1、3、4）**
 
 ## 結論（先看這段）
 
@@ -245,3 +245,11 @@ README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。�
 - [ ] 在 macOS 上實跑同一指令。
 - [ ] 在 macOS 實跑 bash hook 10 案例與 live PreToolUse。
 - [ ] 套到另一個 Windows 專案時：`settings.local.json` 用正斜線相對路徑，且每個 repo 的 `.git/consistency-check.sha` 各自獨立。
+
+## 12. 2026-12-08 補註（macOS 直接測試）
+
+柔伊在 macOS（Apple Silicon，內建 bash 3.2.57）直接執行 `bash docs/tests/run-consistency-gate-tests.sh`：**10/10、exit 0**（T10 走 POSIX 路徑）；perl + JSON::PP 可用，未使用 jq／python3。她另外測了 12 個邊角案例（`git -c ... commit`、`--all`、`-qam`、換行分段、`gitk commit` 等），結果與 hook 設計一致；`--amend` 在標記相符時會放行，訊息含獨立 `-a` 會誤擋（已知限制）。**Mac 的 Claude Code live hook 仍未實測。**
+
+另更正：Windows 的 live 已涵蓋案例 1、2、3、4（§5.4），不只 `-am`；案例 2 是標記相符後實際 commit `2400790` 成功。
+
+完整紀錄：`docs/2026-12-08-mac-verification.md`；Surface 回覆：`docs/2026-12-08-mac-verification-response.md`。

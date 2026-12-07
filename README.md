@@ -7,9 +7,9 @@ commit 前的一致性檢查 skill＋hook：避免「改了 A 檔，同主題的
 | 項目 | 結果 |
 |---|---|
 | hook 邏輯（standalone） | **9/9 通過**（Windows PowerShell 5.1，中文訊息無亂碼） |
-| bash hook（Git Bash 實測） | **10/10 通過**（macOS 用；macOS 尚未實跑） |
+| bash hook（Git Bash＋macOS 直接測試） | **10/10 通過**（macOS 2026-12-08；Mac 的 Claude Code live hook 尚未實測） |
 | Claude Code live PreToolUse | **已驗證**：沒有標記、標記過期、`commit -am` 都被擋；標記相符時放行 |
-| 套用平台 | Windows（PowerShell hook）；macOS 用 bash hook（macOS 尚未實跑） |
+| 套用平台 | Windows（PowerShell hook）；macOS 用 bash hook（直接測試 10/10；live 尚未實測） |
 | Repo | PUBLIC，預設分支 `master` |
 
 ## 這是什麼
@@ -101,7 +101,7 @@ Mac 用 bash 版 hook（不需要 PowerShell）。`.claude/settings.local.json`�
 bash docs/tests/run-consistency-gate-tests.sh
 ```
 
-預期 `10 通過、0 失敗`。**目前只在 Git Bash 實測，macOS 尚未實跑**；第一次在 Mac 上使用時，先照下面「驗證」確認沒標記的 commit 會被擋。
+預期 `10 通過、0 失敗`。**Git Bash 與 macOS 直接測試皆 10/10（macOS 為 2026-12-08）**；Mac 的 Claude Code live hook 尚未實測，第一次在 Mac 上使用時，先照下面「驗證」確認沒標記的 commit 會被擋。
 
 ## 日常 commit 流程
 
@@ -141,7 +141,9 @@ bash docs/tests/run-consistency-gate-tests.sh
 - **fail-open**：腳本出錯、非 git 指令、非 git repo 一律放行，錯誤只留 stderr。
 - **`cd 子資料夾 && git commit`**：hook 以 Claude 原本的 cwd 判斷，可能檢查錯 repo。
 - **commit 訊息誤擋**：訊息若直接寫在指令字串裡且含 `-a` 字樣，可能被誤判；用 `git commit -F <訊息檔>` 避開。
-- **macOS 尚未實跑**：bash hook 已在 Git Bash 10/10，但沒在 macOS 上實跑；第一次使用先確認 hook 會擋。
+- **Mac live hook 尚未實測**：bash hook 已在 Git Bash 與 macOS 直接測試 10/10（2026-12-08），但沒在 Mac 的 Claude Code session 掛 hook 實測；第一次使用先確認 hook 會擋。
+- **`--amend` 不擋**：hook 只比對 staged tree，標記相符時 `git commit --amend` 會放行；「不要 amend 已 push 的 commit」仍靠 SKILL.md 的規範。
+- **測試腳本需在 repo 內執行**：以 `$script_dir/../..` 找 hook，單獨複製到別處會出現「找不到 hook」。
 
 ## 文件索引
 
@@ -156,7 +158,7 @@ bash docs/tests/run-consistency-gate-tests.sh
 
 ## 柔伊（Mac）審查清單
 
-1. `SKILL.md` 的 Bash 指令是否可照做；`git write-tree > "$(git rev-parse --git-dir)/consistency-check.sha"` 已在 Git Bash 實測 MATCH，macOS 尚未實跑。
+1. `SKILL.md` 的 Bash 指令是否可照做；`git write-tree > "$(git rev-parse --git-dir)/consistency-check.sha"` 已在 Git Bash 與 macOS 實測 MATCH（2026-12-08）。
 2. `README.md` 對 Mac 的敘述是否正確：沒有 hook、commit 不會被擋、仍需手動寫標記。
 3. `.gitignore` 在 Mac 是否同樣排除 `.DS_Store` 與 `.claude/settings.local.json`。
-4. bash 版 hook 已提供；請在 macOS 實跑 `bash docs/tests/run-consistency-gate-tests.sh`（預期 10/10）與 live hook，有問題再開新 commit 修。
+4. bash 版 hook 已在 macOS 直接測試 10/10；剩下 Mac 的 Claude Code live hook 尚未實測，請確認要不要現在掛。

@@ -77,7 +77,7 @@ git grep -n -i --untracked -e "關鍵字1" -e "關鍵字2" -e "關鍵字3"
 
 ### 6. 寫檢查標記，然後 commit
 
-Windows 用 `.claude/hooks/consistency-gate.ps1`（PowerShell），macOS 用 `.claude/hooks/consistency-gate.sh`（bash），都設定在 `.claude/settings.local.json`：沒有標記、或標記跟目前 staged 的內容對不上，`git commit` 會被擋下來。`settings.local.json` 不進版控，其他機器預設沒有這個 hook；但**一樣要照本步驟寫標記**，養成同一套流程。macOS 的 bash hook 已在 Git Bash 10/10 實測，macOS 尚未實跑。
+Windows 用 `.claude/hooks/consistency-gate.ps1`（PowerShell），macOS 用 `.claude/hooks/consistency-gate.sh`（bash），都設定在 `.claude/settings.local.json`：沒有標記、或標記跟目前 staged 的內容對不上，`git commit` 會被擋下來。`settings.local.json` 不進版控，其他機器預設沒有這個 hook；但**一樣要照本步驟寫標記**，養成同一套流程。macOS 的 bash hook 已在 Git Bash 與 macOS 直接測試 10/10（2026-12-08）；Mac 的 Claude Code live hook 尚未實測。
 
 1. 先 `git add` 這次要 commit 的檔案，用 `git diff --cached --stat` 確認 staged 的就是使用者看過的內容。
 2. 寫標記（記錄「目前 staged 內容」的 tree 雜湊）：
