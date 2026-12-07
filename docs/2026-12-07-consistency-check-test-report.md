@@ -231,5 +231,6 @@ README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。�
 
 - [x] live 測試 1／3／4（2026-12-07 通過，見 §5.4）。
 - [x] 相對路徑 `command` 在 live hook 下可解析（正斜線）。
-- [ ] 在 Mac 上實跑 SKILL.md 步驟 6 的 Bash 寫標記指令。
+- [x] Bash 寫標記指令在 Git Bash 實測 MATCH（2026-12-07）。
+- [ ] 在 macOS 上實跑同一指令。
 - [ ] 套到另一個 Windows 專案時：`settings.local.json` 用正斜線相對路徑，且每個 repo 的 `.git/consistency-check.sha` 各自獨立。
