@@ -31,7 +31,7 @@
 - **Herdr 的 hook 不會被影響**：照 Herdr 手冊 V11 的截圖紀錄，Herdr 的 `SessionStart` hook 加在**使用者層**的 `settings.json`（跟 model、statusLine 同一個檔）。本 hook 放在**專案層**的 `.claude/settings.local.json`，是不同的檔案；兩層的 hook 會一起生效、不會互相覆蓋。
 - 如果專案裡**已經有** `.claude/settings.local.json`：保留原本所有內容，只在 `hooks` 底下新增 `PreToolUse` 這一段；已經有 `PreToolUse` 的話，就在它的陣列裡多加一個物件。沒有這個檔就直接用 `settings.local.json` 的內容建立。
 - 建好後用 `Get-Content .claude\settings.local.json -Raw | ConvertFrom-Json` 確認 JSON 沒壞。
-- `command` 的路徑：`settings.local.json` 用相對路徑 `.claude\hooks\consistency-gate.ps1`。如果測試第 1 步沒被擋（找不到檔案），改成絕對路徑，例如 `D:\\Claude-Workspace\\.claude\\hooks\\consistency-gate.ps1`（JSON 裡反斜線要寫兩次）。寫法也可以比照同一台機器上 Herdr 那個 hook 的 `command`。**待實測**。
+- `command` 的路徑：**必須用正斜線**。Claude Code 在 Windows 以 POSIX shell 執行 hook，反斜線會被吃掉（實測 `.claude\hooks\...` 變成 `.claudehooks...`，exit 127、hook 沒執行）。2026-12-07 live 實測可用：`powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/consistency-gate.ps1`（hook 的 cwd 是專案根目錄；`git commit -am` 被正確擋下）。套到 Claude-Workspace 或其他 Windows 專案時沿用這個相對路徑即可；不確定 cwd 時改用絕對路徑，例如 `D:/Claude-Workspace/.claude/hooks/consistency-gate.ps1`。
 - `matcher` 寫 `Bash|PowerShell`：Windows 上 Claude Code 可能用 Bash（Git Bash）或 PowerShell 工具下指令，兩個都掛。
 - 改完設定後**重開 Claude Code session**，讓新設定生效（不確定會不會即時套用，重開最保險）。
 
@@ -58,8 +58,8 @@
 - **只管 Claude Code**：Codex 不受這個 hook 影響（Codex 有自己的 hooks 機制，要另外設計）。你自己在終端機手動 commit 也不受影響。
 - **`.ps1` 必須是「UTF-8 含 BOM」**：Windows PowerShell 5.1 讀沒有 BOM 的檔會用 950 字碼頁，中文亂碼甚至解析失敗。本包的 `.ps1` 已存成含 BOM；複製、編輯時不要讓編輯器拿掉 BOM（VS Code 右下角應顯示「UTF-8 with BOM」）。被擋時中文訊息若是亂碼，先查這點。
 - **只在 Windows 生效**：放在 `settings.local.json`，Mac 上沒有這個 hook；Mac 版之後另寫。
-- **Windows 上 hook 的直接執行已於 2026-12-07 實測**（PowerShell 5.1，8 個案例全過、中文訊息無亂碼，見 `docs/tests/run-consistency-gate-tests.ps1` 與 `docs/2026-12-07-consistency-check-test-report.md`）。**透過 Claude Code PreToolUse 的整合仍未實測**：在建立 `settings.local.json` 後未重開 session 的情況下，live hook 沒有被載入（`git commit` 直接落到 git 本身）。重開 session 後若測試第 1 步仍沒被擋，先查 settings 合併與路徑。
-- **hook 指令的 shell 相容性（2026-12-07 實測）**：`powershell ... -File .claude\hooks\consistency-gate.ps1` 在 PowerShell 與 `cmd /c` 下正常（exit 2、約 1.5 秒）；經 Git Bash 執行時反斜線會被吃掉（變成 `.claudehooks...`），必須改成正斜線 `.claude/hooks/...` 或絕對路徑。Claude Code 實際用哪種 shell 尚未確認，重開後若測試第 1 步沒被擋，先改正斜線／絕對路徑。
+- **Windows 上 hook 的直接執行與 Claude Code PreToolUse 整合都已於 2026-12-07 實測**（PowerShell 5.1，9 個案例全過、中文訊息無亂碼，含 1 個誤擋回歸；live hook 改用正斜線路徑（相對 `.claude/hooks/consistency-gate.ps1`）後，`git commit -am` 被正確擋下）。整合第一次失敗的原因是 `command` 用反斜線，被 shell 吃掉（exit 127），不是 hook 邏輯問題；修正方式見上一點。見 `docs/tests/run-consistency-gate-tests.ps1` 與 `docs/2026-12-07-consistency-check-test-report.md`。
+- **hook 指令的 shell 相容性（2026-12-07 實測，已由 live 失敗確認）**：`powershell ... -File .claude\hooks\consistency-gate.ps1` 在 PowerShell 與 `cmd /c` 下正常（exit 2、約 1.5 秒）；Claude Code 的 PreToolUse 在 Windows 以 POSIX shell 執行，反斜線會被吃掉（變成 `.claudehooks...`，exit 127），必須用正斜線 `.claude/hooks/...` 或絕對路徑。修正後 live hook 已能正確擋下 `git commit -am`。
 - commit 訊息裡如果剛好有單獨的 ` -a ` 這類字樣，可能被誤擋；遇到就改寫訊息。
 - 巢狀倉庫（`week1-lab`）有自己的 `.git`，標記要寫在那個倉庫裡；hook 會依 Claude 當下的工作目錄判斷。
 

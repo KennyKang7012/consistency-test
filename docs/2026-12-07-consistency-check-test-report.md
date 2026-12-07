@@ -3,12 +3,12 @@
 - 日期：2026-12-07
 - 測試對象：`.claude/skills/consistency-check/`（SKILL.md、README.md）、`.claude/hooks/consistency-gate.ps1`
 - 執行環境：Windows 11 Pro 10.0.26300；父程序 PowerShell 7.7.0；hook 以 Windows PowerShell 5.1（`C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe`）執行；git 2.47.1.windows.1
-- 狀態：**hook 邏輯 8/8 通過（PowerShell 5.1，中文訊息無亂碼）；hook 指令在 PowerShell／cmd 可呼叫、Git Bash 需正斜線；Claude Code PreToolUse 整合未載入，待重開 session 重測**
+- 狀態：**hook 邏輯 9/9 通過（PowerShell 5.1，中文訊息無亂碼）；Claude Code PreToolUse 整合已於修正反斜線問題後實測通過（live 案例 1、3、4）**
 
 ## 結論（先看這段）
 
-1. **hook 腳本本身可用**：PowerShell 5.1 下 8 個案例全數通過，包含擋下、放行、標記過期、`-am`、非 git 指令、非 git repo、空 stdin、JSON 解析失敗；中文錯誤訊息正常顯示。
-2. **Claude Code 整合層未生效**：在本 repo 用空 index 下 `git commit -m "live hook probe"`，得到的是 git 自己的錯誤（`nothing added to commit`），不是 hook 訊息。代表這個 session 沒有載入 `.claude/settings.local.json` 的 PreToolUse hook。最可能原因是該檔在本次 session 期間才建立／更名，Claude Code 要重開 session 才會載入（README 第 36 行已寫）。**這是整合未驗證，不是 hook 邏輯失敗。**
+1. **hook 腳本本身可用**：PowerShell 5.1 下 9 個案例全數通過，包含擋下、放行、標記過期、`-am`、非 git 指令、非 git repo、空 stdin、JSON 解析失敗、`-LiteralPath` 誤擋回歸；中文錯誤訊息正常顯示。
+2. **Claude Code 整合層一開始失敗，修正後通過**：重開 session 後 live hook 有執行，但 `command` 用反斜線，被 POSIX shell 吃掉（`.claude\hooks\...` → `.claudehooks...`，exit 127）。改成**正斜線相對路徑** `.claude/hooks/consistency-gate.ps1` 後，live 案例 1（沒有標記）、3（標記過期）、4（`-am`）都正確擋下。根因是設定路徑，不是 hook 邏輯。
 3. 本批檔案以**單一初始 commit** 提交，偏離 README「SKILL.md 一個 commit、hook 另一個」的建議順序。理由與影響見 §7。
 4. Mac 端不會有這個 hook：`.claude/settings.local.json` 被 `.gitignore` 排除，clone 後不存在。柔伊要確認的是文件與本報告，不是 hook 會不會擋。
 
@@ -54,6 +54,7 @@ pwsh -File docs\tests\run-consistency-gate-tests.ps1
 |---|---|---|---|
 | T1 沒有標記 | exit 2／含「還沒跑一致性檢查」 | exit 2 | PASS |
 | T2 標記與 staged 相符 | exit 0／無訊息 | exit 0 | PASS |
+| T9 後段 `-LiteralPath` 不誤擋 | exit 0／無訊息 | exit 0 | PASS |
 | T3 標記與 staged 不符 | exit 2／含「對不上」 | exit 2 | PASS |
 | T4 `commit -am` | exit 2／含「不要用 git commit -a」 | exit 2 | PASS |
 | T5 非 commit 指令（`git status`） | exit 0／無訊息 | exit 0 | PASS |
@@ -61,7 +62,7 @@ pwsh -File docs\tests\run-consistency-gate-tests.ps1
 | T7 空 stdin | exit 0／無訊息 | exit 0 | PASS |
 | T8 JSON 解析失敗（fail-open） | exit 0／含「hook 自身出錯」 | exit 0 | PASS |
 
-`結果：8 通過、0 失敗`，腳本結束碼 0。
+`結果：9 通過、0 失敗`，腳本結束碼 0。
 
 重點訊息原文：
 
@@ -89,21 +90,23 @@ consistency-gate：不要用 git commit -a／-am／--all。請先 git add 要提
 判斷：
 
 - **腳本本身可被呼叫**：PowerShell／cmd／Git Bash（正斜線）都能正確回傳 exit 2 與中文訊息；settings 的 timeout 10 秒足夠。
-- **現行設定有 shell 相容性風險**：`command` 用反斜線相對路徑。若 Claude Code 以 POSIX shell 執行 hook，路徑會被吃掉；若用 PowerShell 或 `cmd`，則正常。Claude Code 在 Windows 實際用哪種 shell 尚未確認。
-- **待重開 session 驗證的是執行器，不是腳本**：live hook 沒載入時，上述路徑問題不會出現，所以重開後若測試第 1 步仍沒被擋，先改成正斜線或絕對路徑。
+- **live 已確認 shell 行為**：Claude Code 的 PreToolUse 在 Windows 以 POSIX shell 執行，反斜線會被吃掉；`command` 必須用正斜線（相對或絕對）。
+- **最終設定**：`.claude/settings.local.json` 用相對路徑 `.claude/hooks/consistency-gate.ps1`，live 實測可解析（hook 的 cwd 是專案根目錄）；換專案不必改路徑。cwd 不確定時再用絕對路徑。
 
 ### 與 README「測試」章節對照
 
 | README 步驟 | 本次對應 | 結果 |
 |---|---|---|
-| 1. 沒標記就 commit → 應被擋 | T1 | PASS（standalone）；live 未載入，見 §5 |
+| 1. 沒標記就 commit → 應被擋 | T1 | PASS（standalone＋live，見 §5.4） |
 | 2. 跑檢查、寫標記後 commit → 應成功 | T2 | PASS（hook 放行）；**未實際產生 commit**，只驗證 hook 決策 |
-| 3. 改內容後不重寫標記就 commit → 應被擋 | T3 | PASS |
-| 4. `git commit -am` → 應被擋 | T4 | PASS |
+| 3. 改內容後不重寫標記就 commit → 應被擋 | T3 | PASS（standalone＋live） |
+| 4. `git commit -am` → 應被擋 | T4 | PASS（standalone＋live） |
 | 5. 無關指令 → 正常 | T5 | PASS |
 | 6. 清理測試 commit | — | 本次正式 repo 沒有測試 commit，無需清理 |
 
-## 5. Live 整合探測（未通過）
+## 5. Live 整合（第一次失敗，修正後通過）
+
+### 5.1 第一次：hook 未載入
 
 指令與實際輸出：
 
@@ -125,10 +128,46 @@ EXIT=1
 
 判斷：
 
-- 輸出中沒有任何 `consistency-gate：` 訊息，代表 hook 沒有執行。
-- `.claude/settings.local.json` 的 mtime 是 2026-12-07 21:07:39，且是本次 session 期間才建立／更名；Claude Code 在 session 啟動時載入 settings，之後新增的 hook 不會即時生效。
-- 已驗證該 JSON 可被 `ConvertFrom-Json` 解析，設定內容語法沒問題。
-- **尚未排除**：相對路徑 `.claude\hooks\consistency-gate.ps1` 在 live hook 下的解析。重開 session 後若仍沒被擋，先照 §8 排查。
+當時判斷：hook 尚未載入（`settings.local.json` 在 session 期間才建立／更名）；JSON 語法已驗證正常。
+
+### 5.2 重開 session 後：exit 127
+
+重開後 hook 有執行，transcript 留下：
+
+```text
+exitCode: 127
+stderr: The argument '.claudehooksconsistency-gate.ps1' to the -File parameter does not exist.
+command: powershell -NoProfile -ExecutionPolicy Bypass -File .claude\hooks\consistency-gate.ps1
+durationMs: 1001
+```
+
+Claude Code 在 Windows 以 POSIX shell 執行 hook，反斜線被吃掉。exit 127 被視為非阻擋錯誤，所以檢查等於沒跑。
+
+### 5.3 修正：正斜線相對路徑
+
+`.claude/settings.local.json` 的 `command` 改為：
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/consistency-gate.ps1
+```
+
+絕對路徑 `C:/Users/Elan/ai-adv/consistency-test/.claude/hooks/consistency-gate.ps1` 也實測可用；最終採相對路徑，換專案不必改。
+
+### 5.4 修正後 live 結果
+
+| 案例 | 操作 | 結果 |
+|---|---|---|
+| 1 沒有標記 | 移走 `.git/consistency-check.sha`，執行 `git commit -m "no marker probe"` | 被擋：含「還沒跑一致性檢查」 |
+| 3 標記過期 | stage 文件後，先寫入舊 tree 雜湊，再執行 commit | 被擋：含「對不上」 |
+| 4 `commit -am` | `git commit -am "hook probe"` | 被擋：含「不要用 git commit -a」 |
+
+三次都沒有產生 commit；測試後標記已重寫為正確值。
+
+### 5.5 修正路徑後又抓到一次誤擋（`-LiteralPath`）
+
+第一次要 commit 文件時，hook 擋下並顯示「不要用 git commit -a／-am／--all」，但實際指令是 `git commit -F <訊息檔>`。原因：舊寫法把 `commit` 之後整段指令都拿來比對 `-a`，同一行後面的 `Remove-Item -LiteralPath` 含字母 a，被誤判成 `-a`。
+
+修正：只取包含 `git commit` 的那一段命令（以 `;`、`&&`、`||`、`|`、換行切開），再檢查該段的旗標。新增 T9 回歸測試；修正後 **9/9 通過**。
 
 ## 6. 一致性檢查紀錄
 
@@ -146,6 +185,8 @@ EXIT=1
 - 未搜範圍：無巢狀倉庫；.git 略過；.claude/settings.local.json 被 .gitignore 排除，未納入 grep，已另外驗證 JSON
 ```
 
+> 註：§6 是第一輪（commit 947c8ee 前）的紀錄；其中「README:34 待實測」後來已在 §5 驗證，該句保留歷史原貌。
+
 ## 7. 與 README 建議順序的偏離
 
 README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。本次改為**單一 commit**，理由：
@@ -159,21 +200,22 @@ README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。�
 
 | 症狀 | 先查 |
 |---|---|
-| live hook 沒擋（本次症狀） | 1) 重開 Claude Code session；2) 再跑一次空 index 的 `git commit`；3) 確認 `.claude/settings.local.json` 在專案根目錄且 JSON 可解析；4) 確認 `.claude\hooks\consistency-gate.ps1` 存在；5) 仍無效就把 `command` 改成絕對路徑 |
+| live hook 沒擋或出現 exit 127 | 1) 確認 `command` 用**正斜線**（反斜線會被 POSIX shell 吃掉）；2) 確認 `.claude/settings.local.json` 在專案根目錄、JSON 可解析；3) 確認 `.claude/hooks/consistency-gate.ps1` 存在；4) 仍無效再改用絕對路徑 |
 | 被擋時中文亂碼 | `.ps1` 是否為 UTF-8 含 BOM（VS Code 右下角應顯示 UTF-8 with BOM） |
 | 錯誤訊息是 PowerShell「`-File` 參數不存在」 | hook 命令的反斜線被 shell 吃掉；改正斜線或絕對路徑（見 §4.1） |
+| 明明沒用 `-a` 卻被擋 | 確認 hook 已包含「只檢查 git commit 段」的修正；舊版會把同一行後面的 `-LiteralPath` 誤判 |
 | 測試腳本找不到 hook | 腳本必須放在 `docs/tests/`（以 `$PSScriptRoot\..\..` 推算 repo 根目錄） |
 | 測試腳本無法啟動 | `powershell.exe` 不在 PATH、或 `%TEMP%` 不可寫 |
 | 明明跑過檢查仍被擋 | 檢查後又改了或多 stage 了檔案；重跑 `/consistency-check` 並重寫標記 |
 
 ## 9. 已知限制
 
-- **整合層未驗證**：hook 從未被 Claude Code 實際載入執行過；目前只證明「stdin＋JSON＋cwd 直接呼叫」可用。
+- **整合層已驗證（2026-12-07）**：live 案例 1、3、4 通過；只在「相對路徑＋PowerShell 5.1」組合實測過。
 - **只在 Windows 生效**：hook 是 PowerShell；Mac 沒有這個檔案（被 ignore），commit 不會被擋。Mac 仍應照 SKILL.md 步驟 6 手動寫標記。
 - **減速帶，不是保險箱**：Claude 可以不檢查就寫標記；最後一道關卡仍是人看 diff。
 - **fail-open**：腳本出錯、非 git 指令、非 git repo 一律放行；錯誤只留 stderr。
 - **`cd 子資料夾 && git commit`**：hook 以 Claude 原本的 cwd 判斷，可能檢查錯 repo。
-- **shell 相容性**：settings 目前用反斜線相對路徑；PowerShell／cmd 可呼叫，Git Bash 會把反斜線吃掉（實測見 §4.1）。若 Claude Code 用 POSIX shell 執行 hook，需改正斜線或絕對路徑。
+- **shell 相容性**：`command` 必須用正斜線；反斜線會被 Claude Code 的 POSIX shell 吃掉（live 實測 exit 127，見 §4.1／§5）。最終設定用 `.claude/hooks/consistency-gate.ps1`。
 - **標記不進版控**：`.git/consistency-check.sha` 是本機狀態，clone 後不存在。
 - **測試腳本僅 Windows**：依賴 `powershell.exe` 與 `%TEMP%`，不能在 macOS 直接跑。
 
@@ -187,6 +229,7 @@ README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。�
 
 ## 11. 未驗證／下一步
 
-- [ ] 重開 Claude Code session，重跑 README 測試 1／3／4（live 版）。
-- [ ] 確認相對路徑 `command` 在 live hook 下可解析；失敗則改絕對路徑。
+- [x] live 測試 1／3／4（2026-12-07 通過，見 §5.4）。
+- [x] 相對路徑 `command` 在 live hook 下可解析（正斜線）。
 - [ ] 在 Mac 上實跑 SKILL.md 步驟 6 的 Bash 寫標記指令。
+- [ ] 套到另一個 Windows 專案時：`settings.local.json` 用正斜線相對路徑，且每個 repo 的 `.git/consistency-check.sha` 各自獨立。

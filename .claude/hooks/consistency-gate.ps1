@@ -34,10 +34,18 @@ try {
     if ($cmd -notmatch '(^|[\s;&|(])git(\s+-c\s+\S+)*\s+commit\b') { exit 0 }
 
     # 不准用 commit -a / -am / --all：會在 commit 當下 stage 沒檢查過的檔案
-    $afterCommit = ($cmd -split '\bcommit\b', 2)[1]
-    if ($afterCommit -match '(^|\s)--all(\s|$)' -or $afterCommit -match '(^|\s)-[A-Za-z]*a[A-Za-z]*(\s|$)') {
-        [Console]::Error.WriteLine('consistency-gate：不要用 git commit -a／-am／--all。請先 git add 要提交的檔案，跑 /consistency-check、寫標記後，再用一般的 git commit。')
-        exit 2
+    # 只檢查 git commit 這一段的參數；同一行後面的 Remove-Item -LiteralPath 等不能被誤判成 -a
+    $segments = $cmd -split '[\r\n;]|&&|\|\||\|'
+    $commitSegment = $null
+    foreach ($seg in $segments) {
+        if ($seg -match '(^|[\s;&|(])git(\s+-c\s+\S+)*\s+commit\b') { $commitSegment = $seg; break }
+    }
+    if ($commitSegment) {
+        $afterCommit = ($commitSegment -split '\bcommit\b', 2)[1]
+        if ($afterCommit -match '(^|\s)--all(\s|$)' -or $afterCommit -match '(^|\s)-[A-Za-z]*a[A-Za-z]*(\s|$)') {
+            [Console]::Error.WriteLine('consistency-gate：不要用 git commit -a／-am／--all。請先 git add 要提交的檔案，跑 /consistency-check、寫標記後，再用一般的 git commit。')
+            exit 2
+        }
     }
 
     # 在 Claude 目前的工作目錄判斷（巢狀倉庫會用自己的 .git）

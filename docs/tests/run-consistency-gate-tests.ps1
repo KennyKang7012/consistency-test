@@ -80,6 +80,10 @@ try {
     $r = Invoke-Hook (New-Payload 'git commit -m test' $sandbox)
     $results += Add-Result 'T2 標記與 staged 相符' 0 $r
 
+    # T9：同一行後面有含 -a 的旗標（例如 Remove-Item -LiteralPath）不應誤擋
+    $r = Invoke-Hook (New-Payload 'git commit -F msg.txt; Remove-Item -LiteralPath x' $sandbox)
+    $results += Add-Result 'T9 後段 -LiteralPath 不誤擋' 0 $r
+
     # T3：改內容並重新 stage，標記過期 → 擋下
     Add-Content -LiteralPath (Join-Path $sandbox 'note.md') -Value 'v2'
     & git add note.md
