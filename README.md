@@ -7,8 +7,9 @@ commit 前的一致性檢查 skill＋hook：避免「改了 A 檔，同主題的
 | 項目 | 結果 |
 |---|---|
 | hook 邏輯（standalone） | **9/9 通過**（Windows PowerShell 5.1，中文訊息無亂碼） |
+| bash hook（Git Bash 實測） | **10/10 通過**（macOS 用；macOS 尚未實跑） |
 | Claude Code live PreToolUse | **已驗證**：沒有標記、標記過期、`commit -am` 都被擋；標記相符時放行 |
-| 套用平台 | Windows（PowerShell hook）；Mac 沒有 hook，手動寫標記 |
+| 套用平台 | Windows（PowerShell hook）；macOS 用 bash hook（macOS 尚未實跑） |
 | Repo | PUBLIC，預設分支 `master` |
 
 ## 這是什麼
@@ -23,6 +24,7 @@ commit 前的一致性檢查 skill＋hook：避免「改了 A 檔，同主題的
 .
 ├─ .claude/
 │  ├─ hooks/consistency-gate.ps1
+│  ├─ hooks/consistency-gate.sh
 │  ├─ skills/consistency-check/
 │  │  ├─ SKILL.md
 │  │  └─ README.md
@@ -30,7 +32,9 @@ commit 前的一致性檢查 skill＋hook：避免「改了 A 檔，同主題的
 ├─ docs/
 │  ├─ 2026-12-07-consistency-check-test-report.md
 │  ├─ 2026-12-07-work-log.md
-│  └─ tests/run-consistency-gate-tests.ps1
+│  └─ tests/
+│     ├─ run-consistency-gate-tests.ps1
+│     └─ run-consistency-gate-tests.sh
 └─ README.md
 ```
 
@@ -68,6 +72,37 @@ commit 前的一致性檢查 skill＋hook：避免「改了 A 檔，同主題的
 4. 重開 Claude Code session（第一次建立 hook 設定後，需重開才會載入）。
 5. 照下面「驗證」走一次。每個 repo 的標記在各自的 `.git/consistency-check.sha`，互不影響。
 
+## macOS 使用
+
+Mac 用 bash 版 hook（不需要 PowerShell）。`.claude/settings.local.json`：
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/consistency-gate.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`command` 用正斜線相對路徑。測試：
+
+```bash
+bash docs/tests/run-consistency-gate-tests.sh
+```
+
+預期 `10 通過、0 失敗`。**目前只在 Git Bash 實測，macOS 尚未實跑**；第一次在 Mac 上使用時，先照下面「驗證」確認沒標記的 commit 會被擋。
+
 ## 日常 commit 流程
 
 ```powershell
@@ -92,7 +127,11 @@ git write-tree > "$(git rev-parse --git-dir)/consistency-check.sha"
 pwsh -File docs\tests\run-consistency-gate-tests.ps1
 ```
 
-預期：`9 通過、0 失敗`。案例包含：沒有標記、標記相符、標記過期、`commit -am`、非 commit 指令、非 git repo、空 stdin、JSON 解析失敗、`-LiteralPath` 誤擋回歸。
+```bash
+bash docs/tests/run-consistency-gate-tests.sh
+```
+
+預期：PowerShell 版 `9 通過、0 失敗`；bash 版 `10 通過、0 失敗`。案例包含：沒有標記、標記相符、標記過期、`commit -am`、非 commit 指令、非 git repo、空 stdin、JSON 解析失敗、`-LiteralPath` 誤擋回歸（bash 版多一個 Windows 路徑 cwd）。
 
 ## 已知限制
 
@@ -102,7 +141,7 @@ pwsh -File docs\tests\run-consistency-gate-tests.ps1
 - **fail-open**：腳本出錯、非 git 指令、非 git repo 一律放行，錯誤只留 stderr。
 - **`cd 子資料夾 && git commit`**：hook 以 Claude 原本的 cwd 判斷，可能檢查錯 repo。
 - **commit 訊息誤擋**：訊息若直接寫在指令字串裡且含 `-a` 字樣，可能被誤判；用 `git commit -F <訊息檔>` 避開。
-- **Mac bash 版 hook 未實作**：需要 macOS 實測，且 JSON 解析不能依賴 macOS 預設沒有的工具；目前 Mac 採手動寫標記。
+- **macOS 尚未實跑**：bash hook 已在 Git Bash 10/10，但沒在 macOS 上實跑；第一次使用先確認 hook 會擋。
 
 ## 文件索引
 
@@ -110,13 +149,14 @@ pwsh -File docs\tests\run-consistency-gate-tests.ps1
 |---|---|
 | `.claude/skills/consistency-check/SKILL.md` | 檢查步驟（commit 前必跑） |
 | `.claude/skills/consistency-check/README.md` | skill＋hook 的套用說明與限制 |
-| `docs/2026-12-07-consistency-check-test-report.md` | 測試方法、9/9 結果、live 失敗與修正、排查順序 |
+| `docs/2026-12-07-consistency-check-test-report.md` | 測試方法、9/9（PowerShell）與 10/10（bash）結果、live 失敗與修正、排查順序 |
 | `docs/2026-12-07-work-log.md` | 從空白 repo 到上 GitHub 的完整過程（含所有修改前後） |
-| `docs/tests/run-consistency-gate-tests.ps1` | 可重現的 9 案例測試 |
+| `docs/tests/run-consistency-gate-tests.ps1` | 可重現的 9 案例測試（Windows PowerShell） |
+| `docs/tests/run-consistency-gate-tests.sh` | 可重現的 10 案例測試（bash／Git Bash） |
 
 ## 柔伊（Mac）審查清單
 
 1. `SKILL.md` 的 Bash 指令是否可照做；`git write-tree > "$(git rev-parse --git-dir)/consistency-check.sha"` 已在 Git Bash 實測 MATCH，macOS 尚未實跑。
 2. `README.md` 對 Mac 的敘述是否正確：沒有 hook、commit 不會被擋、仍需手動寫標記。
 3. `.gitignore` 在 Mac 是否同樣排除 `.DS_Store` 與 `.claude/settings.local.json`。
-4. 是否需要 bash 版 hook；若要，建議在 macOS 上另開 commit 實作與驗證，不要改寫本次歷史。
+4. bash 版 hook 已提供；請在 macOS 實跑 `bash docs/tests/run-consistency-gate-tests.sh`（預期 10/10）與 live hook，有問題再開新 commit 修。

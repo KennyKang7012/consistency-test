@@ -3,7 +3,7 @@
 - 日期：2026-12-07
 - 測試對象：`.claude/skills/consistency-check/`（SKILL.md、README.md）、`.claude/hooks/consistency-gate.ps1`
 - 執行環境：Windows 11 Pro 10.0.26300；父程序 PowerShell 7.7.0；hook 以 Windows PowerShell 5.1（`C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe`）執行；git 2.47.1.windows.1
-- 狀態：**hook 邏輯 9/9 通過（PowerShell 5.1，中文訊息無亂碼）；Claude Code PreToolUse 整合已於修正反斜線問題後實測通過（live 案例 1、3、4）**
+- 狀態：**hook 邏輯 9/9 通過（PowerShell 5.1，中文訊息無亂碼）；bash 版 10/10（Git Bash，macOS 尚未實跑）；Claude Code PreToolUse 整合已於修正反斜線問題後實測通過（live 案例 1、3、4）**
 
 ## 結論（先看這段）
 
@@ -11,13 +11,14 @@
 2. **Claude Code 整合層一開始失敗，修正後通過**：重開 session 後 live hook 有執行，但 `command` 用反斜線，被 POSIX shell 吃掉（`.claude\hooks\...` → `.claudehooks...`，exit 127）。改成**正斜線相對路徑** `.claude/hooks/consistency-gate.ps1` 後，live 案例 1（沒有標記）、3（標記過期）、4（`-am`）都正確擋下。根因是設定路徑，不是 hook 邏輯。
 3. 本批檔案以**單一初始 commit** 提交，偏離 README「SKILL.md 一個 commit、hook 另一個」的建議順序。理由與影響見 §7。
 4. Mac 端不會有這個 hook：`.claude/settings.local.json` 被 `.gitignore` 排除，clone 後不存在。柔伊要確認的是文件與本報告，不是 hook 會不會擋。
+5. **bash 版 hook 已提供**：供 macOS 使用，不依賴 jq／python3（用 perl 的 core 模組 JSON::PP）；Git Bash 10/10 通過，**macOS 尚未實跑**。
 
 ## 1. 範圍與前置
 
 | 項目 | 內容 |
 |---|---|
 | 範圍 | consistency-check skill、commit 前 hook、`.gitignore`、hook 測試腳本、本報告 |
-| 不在範圍 | 套用到真實 Claude-Workspace、Mac bash 版 hook、Codex hook |
+| 不在範圍 | 套用到真實 Claude-Workspace、Codex hook；macOS 實跑尚未做 |
 | 前置 | Windows、`powershell.exe`（5.1）、git 在 PATH、可寫入 `%TEMP%` |
 | repo 狀態 | 測試前無任何 commit（branch `master`），本批為初始 commit |
 
@@ -169,6 +170,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/consistency-ga
 
 修正：只取包含 `git commit` 的那一段命令（以 `;`、`&&`、`||`、`|`、換行切開），再檢查該段的旗標。新增 T9 回歸測試；修正後 **9/9 通過**。
 
+### 5.6 Bash 版 hook（macOS 用，Git Bash 實測 10/10）
+
+- 檔案：`.claude/hooks/consistency-gate.sh`。
+- 依賴：bash 3.2+、git、perl + JSON::PP（macOS 內建 Perl 有）；不依賴 jq／python3。
+- 行為與 PowerShell 版一致：同樣的 commit 偵測、只檢查 commit 段、marker 比對、fail-open。
+- 測試：`bash docs/tests/run-consistency-gate-tests.sh` → **10/10**（Git Bash 5.2.37；比 PowerShell 多一個 Windows 路徑 cwd 案例）。
+- **macOS 尚未實跑**；macOS 的 Claude Code 整合也還沒驗證。
+- 設定：`command` 用 `bash .claude/hooks/consistency-gate.sh`（正斜線）。
+
 ## 6. 一致性檢查紀錄
 
 ```text
@@ -211,21 +221,21 @@ README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。�
 ## 9. 已知限制
 
 - **整合層已驗證（2026-12-07）**：live 案例 1、3、4 通過；只在「相對路徑＋PowerShell 5.1」組合實測過。
-- **只在 Windows 生效**：hook 是 PowerShell；Mac 沒有這個檔案（被 ignore），commit 不會被擋。Mac 仍應照 SKILL.md 步驟 6 手動寫標記。
+- **Mac 需用 bash hook**：`consistency-gate.sh` 已在 Git Bash 10/10，但 macOS 尚未實跑；沒掛 hook 時 commit 不會被擋，仍要手動寫標記。
 - **減速帶，不是保險箱**：Claude 可以不檢查就寫標記；最後一道關卡仍是人看 diff。
 - **fail-open**：腳本出錯、非 git 指令、非 git repo 一律放行；錯誤只留 stderr。
 - **`cd 子資料夾 && git commit`**：hook 以 Claude 原本的 cwd 判斷，可能檢查錯 repo。
 - **shell 相容性**：`command` 必須用正斜線；反斜線會被 Claude Code 的 POSIX shell 吃掉（live 實測 exit 127，見 §4.1／§5）。最終設定用 `.claude/hooks/consistency-gate.ps1`。
 - **標記不進版控**：`.git/consistency-check.sha` 是本機狀態，clone 後不存在。
-- **測試腳本僅 Windows**：依賴 `powershell.exe` 與 `%TEMP%`，不能在 macOS 直接跑。
+- **測試腳本分平台**：`.ps1` 依賴 `powershell.exe`；`.sh` 依賴 bash/perl，可在 Git Bash／macOS 跑。
 
 ## 10. 柔伊（Mac）確認清單
 
 1. SKILL.md 的步驟在 macOS／Git Bash 可照做：`git diff`、`git grep --untracked`、`git write-tree > "$(git rev-parse --git-dir)/consistency-check.sha"`。
-2. README 對 Mac 的敘述是否正確：沒有 hook、commit 不會被擋、仍要手動寫標記、日後另寫 bash 版 hook。
+2. README 對 Mac 的敘述是否正確：Mac 用 bash hook、macOS 尚未實跑、沒掛 hook 時仍要手動寫標記。
 3. 本次 commit 的檔案內容與訊息格式是否可接受。
 4. `.gitignore` 在 Mac 上是否同樣排除 `.DS_Store` 與 `.claude/settings.local.json`（預期是）。
-5. 是否需要現在就補 bash 版 hook；若需要，建議另開 commit，不要改寫本次歷史。
+5. bash 版 hook 已提供；請在 macOS 實跑 `bash docs/tests/run-consistency-gate-tests.sh`（預期 10/10）與 live PreToolUse。
 
 ## 11. 未驗證／下一步
 
@@ -233,4 +243,5 @@ README「建議順序」要求先單獨 commit `SKILL.md`，再 commit hook。�
 - [x] 相對路徑 `command` 在 live hook 下可解析（正斜線）。
 - [x] Bash 寫標記指令在 Git Bash 實測 MATCH（2026-12-07）。
 - [ ] 在 macOS 上實跑同一指令。
+- [ ] 在 macOS 實跑 bash hook 10 案例與 live PreToolUse。
 - [ ] 套到另一個 Windows 專案時：`settings.local.json` 用正斜線相對路徑，且每個 repo 的 `.git/consistency-check.sha` 各自獨立。
