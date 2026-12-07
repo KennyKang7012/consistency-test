@@ -153,12 +153,15 @@ bash docs/tests/run-consistency-gate-tests.sh
 | `.claude/skills/consistency-check/README.md` | skill＋hook 的套用說明與限制 |
 | `docs/2026-12-07-consistency-check-test-report.md` | 測試方法、9/9（PowerShell）與 10/10（bash）結果、live 失敗與修正、排查順序 |
 | `docs/2026-12-07-work-log.md` | 從空白 repo 到上 GitHub 的完整過程（含所有修改前後） |
+| `docs/2026-12-08-mac-verification.md` | 柔伊的 macOS 直接測試紀錄（10/10） |
+| `docs/2026-12-08-mac-verification-response.md` | Surface 端回覆與 Windows live 範圍更正 |
+| `docs/2026-12-08-mac-live-checklist.md` | Mac live hook 驗證清單（給柔伊） |
 | `docs/tests/run-consistency-gate-tests.ps1` | 可重現的 9 案例測試（Windows PowerShell） |
 | `docs/tests/run-consistency-gate-tests.sh` | 可重現的 10 案例測試（bash／Git Bash） |
 
 ## 柔伊（Mac）審查清單
 
 1. `SKILL.md` 的 Bash 指令是否可照做；`git write-tree > "$(git rev-parse --git-dir)/consistency-check.sha"` 已在 Git Bash 與 macOS 實測 MATCH（2026-12-08）。
-2. `README.md` 對 Mac 的敘述是否正確：沒有 hook、commit 不會被擋、仍需手動寫標記。
+2. `README.md` 對 Mac 的敘述是否正確：Mac 用 bash hook；clone 後預設沒有 `settings.local.json`，所以 commit 不會被擋，掛上 hook 後才會擋。
 3. `.gitignore` 在 Mac 是否同樣排除 `.DS_Store` 與 `.claude/settings.local.json`。
 4. bash 版 hook 已在 macOS 直接測試 10/10；剩下 Mac 的 Claude Code live hook 尚未實測，請確認要不要現在掛。
